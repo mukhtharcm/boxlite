@@ -21,7 +21,15 @@ Image Layers          Rootfs Builder              Box Rootfs
 - DNS configuration injection
 - Copy-on-write snapshot creation
 
+The minimal guest rootfs is cached separately from the container rootfs. BoxLite checks
+artifact metadata (size, modification time, and inode, plus device and change time) to
+reuse an unchanged guest rootfs without rereading and validating the binaries or
+rebuilding the ext4 image. A cache miss triggers full artifact validation and a rebuild.
+
 ## Volume management
+
+When neither volumes nor mount specs are configured, BoxLite skips volume resolution,
+including volume lookups and user mount setup.
 
 **Supported volume types:**
 
