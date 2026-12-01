@@ -137,8 +137,8 @@ export {
   type SshStatus,
 } from "./simplebox.js";
 export {
+  type ExecOptions,
   type ExecResult,
-  type SyncExecOptions,
   type SyncExecResult,
 } from "./exec.js";
 export {
