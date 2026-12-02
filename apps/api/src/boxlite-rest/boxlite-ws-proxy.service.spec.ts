@@ -140,7 +140,7 @@ describe('BoxliteWsProxyService', () => {
       const harness = buildAuthHarness()
       const req = authRequest('blk_live_test')
       req.headers['idempotency-key'] = key
-      const socket = { write: jest.fn(), destroy: jest.fn() }
+      const socket = Object.assign(new EventEmitter(), { write: jest.fn(), destroy: jest.fn() })
       const proxyHandler = jest.mocked(createProxyMiddleware).mock.results.at(-1)?.value
       const consume = jest.spyOn(harness.attachTickets, 'consume')
 
