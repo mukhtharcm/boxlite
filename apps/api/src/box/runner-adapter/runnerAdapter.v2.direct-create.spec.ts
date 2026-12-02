@@ -201,4 +201,45 @@ describe('RunnerAdapterV2 direct CREATE_BOX dispatch', () => {
     expect(jobService.notifyRunner).not.toHaveBeenCalled()
     expect(post).toHaveBeenCalledTimes(1)
   })
+
+  it('fails the dispatch when the runner answers with a status other than 202', async () => {
+    const { adapter } = makeAdapter()
+    await initDirectRunner(adapter)
+    post.mockResolvedValue({ status: 200 })
+
+    const error = (await adapter.createBox({ id: 'box-1' } as any, 'alpine').catch((e: unknown) => e)) as Error
+
+    expect(error.message).toBe(`Direct CREATE_BOX dispatch failed for job ${jobId} on runner runner-1`)
+    expect((error.cause as Error).message).toBe('Runner returned HTTP 200')
+  })
+
+  it('keeps a secret-bearing job on the long-poll path when the runner is not direct-capable', async () => {
+    const { adapter, jobService } = makeAdapter({ capabilities: ['filestore'] })
+    await initDirectRunner(adapter, { capabilities: ['filestore'] })
+    const manager = { id: 'transaction-manager' }
+    const jobRepository = {
+      manager: { transaction: jest.fn(async (callback: (m: unknown) => Promise<Job>) => callback(manager)) },
+    }
+    Object.assign(adapter, {
+      jobRepository,
+      credentials: { issue: jest.fn().mockResolvedValue({ token: 'private' }) },
+      config: { get: (key: string) => key === 'secretServer.enabled' },
+    })
+
+    await adapter.createBox(
+      { id: 'box-1', organizationId: 'org-1', secrets: [{ secretId: 'secret-1', name: 'registry' }] } as any,
+      'alpine',
+    )
+
+    expect(jobService.createJob).toHaveBeenCalledWith(
+      manager,
+      JobType.CREATE_BOX,
+      'runner-1',
+      ResourceType.BOX,
+      'box-1',
+      expect.objectContaining({ secretCredential: { token: 'private' } }),
+    )
+    expect(jobService.notifyRunner).toHaveBeenCalledWith('runner-1', jobId)
+    expect(post).not.toHaveBeenCalled()
+  })
 })

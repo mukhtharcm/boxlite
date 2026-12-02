@@ -132,3 +132,14 @@ func TestDirectCreateReportsCapacityWithoutStartingWork(t *testing.T) {
 		t.Fatal("test did not exercise the capacity error")
 	}
 }
+
+func TestDirectCreateSurfacesOtherAcceptanceErrors(t *testing.T) {
+	fakeExecutor := &fakeDirectCreateExecutor{err: errors.New("runner storage unavailable")}
+	response := directCreateRequest(t, directCreateRouter(fakeExecutor), "job-1", directCreateJobJSON(t), "Bearer runner-key")
+	if response.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500; body = %s", response.Code, response.Body.String())
+	}
+	if fakeExecutor.job == nil {
+		t.Fatal("the job never reached the executor")
+	}
+}

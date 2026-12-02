@@ -228,3 +228,56 @@ func TestDirectCreateCacheBoundsCapacityWithoutExpiringRunningJobs(t *testing.T)
 		t.Fatalf("expired entry was not evicted within capacity: %#v", cache.entries)
 	}
 }
+
+func TestDirectCreateRejectsNewWorkWhileEveryCacheSlotIsRunning(t *testing.T) {
+	h := newHarness(t, nil)
+	backend := &directCreateBackend{fakeBackend: h.backend, release: make(chan struct{})}
+	h.executor.backend = backend
+	h.executor.jobcache = newJobCache(time.Minute, 1, time.Now)
+	first := directCreateJob()
+	if err := acceptDirectCreate(h.executor, context.Background(), first); err != nil {
+		t.Fatal(err)
+	}
+
+	second := directCreateJob()
+	second.SetId("job-2")
+	if err := acceptDirectCreate(h.executor, context.Background(), second); !errors.Is(err, ErrDirectCreateCapacity) {
+		t.Fatalf("dispatch above running capacity = %v, want capacity error", err)
+	}
+
+	// Completing the running job leaves a done entry, which the next dispatch evicts.
+	close(backend.release)
+	waitDirectReports(t, h, 1)
+	if err := acceptDirectCreate(h.executor, context.Background(), second); err != nil {
+		t.Fatalf("dispatch after a slot completed = %v", err)
+	}
+	waitDirectReports(t, h, 2)
+}
+
+func TestDirectCreateKeepsRetryingACallbackTheAPIDidNotConfirm(t *testing.T) {
+	h := newHarness(t, nil)
+	h.executor.backend = &directCreateBackend{fakeBackend: h.backend}
+	job := directCreateJob()
+	setDirectReportStatus(h, http.StatusBadRequest)
+
+	// The first callback is refused, so the completion stays unconfirmed.
+	if err := acceptDirectCreate(h.executor, context.Background(), job); err != nil {
+		t.Fatal(err)
+	}
+	waitDirectReports(t, h, 1)
+
+	// Each repeat dispatch retries only the saved callback, never native Create.
+	for want := 2; want <= 3; want++ {
+		if err := acceptDirectCreate(h.executor, context.Background(), job); err != nil {
+			t.Fatal(err)
+		}
+		waitDirectReports(t, h, want)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, report := range h.reported {
+		if report.body.GetStatus() != apiclient.JOBSTATUS_COMPLETED {
+			t.Fatalf("retried callback changed status: %#v", report.body)
+		}
+	}
+}
