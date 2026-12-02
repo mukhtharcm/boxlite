@@ -97,7 +97,7 @@ import { Context } from '../../common/context/context'
     expect(await credentials.consume(issued.token, binding.runnerId)).toEqual({ active: false })
   })
   it('duplicate rejected job should leave exactly one credential', async () => {
-    const jobs = new JobService(db.getRepository(Job), { lpush: jest.fn() } as any, {} as any)
+    const jobs = new JobService(db.getRepository(Job), { find: async () => [] } as any, { lpush: jest.fn() } as any, {} as any)
     const adapter = new RunnerAdapterV2(repository, db.getRepository(Job), jobs)
     Object.assign(adapter, { config: { get: () => true }, credentials })
     await adapter.init({ id: binding.runnerId } as any)
@@ -242,7 +242,7 @@ import { Context } from '../../common/context/context'
   })
   it('does not notify when a transaction rolls back after job insertion', async () => {
     const lpush = jest.fn()
-    const jobs = new JobService(db.getRepository(Job), { lpush } as any, {} as any)
+    const jobs = new JobService(db.getRepository(Job), { find: async () => [] } as any, { lpush } as any, {} as any)
     await expect(
       db.transaction(async (manager) => {
         await jobs.createJob(manager, JobType.CREATE_BOX, binding.runnerId, ResourceType.BOX, box.id)
