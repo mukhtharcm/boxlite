@@ -314,10 +314,15 @@ export class RunnerService {
     })
 
     const { requiredCapability } = params
-    return runners
-      .filter((runner) => requiredCapability === undefined || runner.capabilities?.includes(requiredCapability))
-      .sort((a, b) => b.availabilityScore - a.availabilityScore)
-      .slice(0, 10)
+    const eligible = runners.filter(
+      (runner) => requiredCapability === undefined || runner.capabilities?.includes(requiredCapability),
+    )
+    if (requiredCapability !== undefined && eligible.length === 0 && runners.length > 0) {
+      this.logger.warn(
+        `No runner advertises ${requiredCapability}; ${runners.length} otherwise eligible runner(s) were filtered`,
+      )
+    }
+    return eligible.sort((a, b) => b.availabilityScore - a.availabilityScore).slice(0, 10)
   }
 
   /**

@@ -177,6 +177,7 @@ import { Context } from '../../common/context/context'
     let atNotification: { jobs: number; boxLocked: boolean } | undefined
     const jobs = new JobService(
       db.getRepository(Job),
+      { find: async () => [] } as any,
       {
         lpush: async () => {
           const observer = db.createQueryRunner()
@@ -255,6 +256,7 @@ import { Context } from '../../common/context/context'
   it('retains a discoverable committed job when Redis notification fails', async () => {
     const jobs = new JobService(
       db.getRepository(Job),
+      { find: async () => [] } as any,
       {
         lpush: jest.fn().mockRejectedValue(new Error('Redis unavailable')),
         del: jest.fn(),
